@@ -1,4 +1,8 @@
-const API_BASE = "https://backend-obraspublicas.onrender.com";
+const API_BASE = window.API_BASE || (
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? ""
+    : "https://backend-obraspublicas.onrender.com"
+);
 
 function getCurrentUser() {
   return JSON.parse(sessionStorage.getItem("op_user") || "null");

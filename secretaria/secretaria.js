@@ -12,7 +12,7 @@ document.documentElement.style.setProperty('--accent', '#8b5cf6');
 const SEC_API_BASE = (() => {
   const h = window.location.hostname;
   return (h === 'localhost' || h === '127.0.0.1')
-    ? 'http://localhost:5000'
+    ? ''
     : 'https://backend-obraspublicas.onrender.com';
 })();
 

@@ -2,6 +2,8 @@ import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from .database import init_db, db
 load_dotenv()
 
@@ -39,6 +41,11 @@ def create_app() -> Flask:
 
     @app.route("/api/health")
     def health():
+        try:
+            db.session.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            app.logger.exception("Database health check failed")
+            return jsonify({"status": "unavailable", "service": "API Obras Públicas"}), 503
         return jsonify({"status": "ok", "service": "API Obras Públicas"}), 200
 
     # Aquí vivía /api/debug/r2, que devolvía sin autenticación el nombre del
