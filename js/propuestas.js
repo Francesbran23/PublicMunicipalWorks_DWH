@@ -11,7 +11,9 @@
   "use strict";
 
   const PP_API_BASE = (typeof window !== "undefined" && window.PP_API_BASE)
-    || "https://backend-obraspublicas.onrender.com";
+    || (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+      ? ""
+      : "https://backend-obraspublicas.onrender.com");
   const TOKEN_KEY = "pp_token";
   const USER_KEY = "pp_user";
   const FRAGMENT_URL = "propuestas/propuestas.html";

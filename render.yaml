@@ -6,7 +6,7 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn run:app
     envVars:
-      - key: GHOST_KEY
+      - key: DATABASE_URL
         sync: false
       - key: FLASK_ENV
         value: production

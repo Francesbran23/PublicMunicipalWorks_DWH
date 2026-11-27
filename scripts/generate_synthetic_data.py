@@ -19,10 +19,10 @@ fake.seed_instance(42)
 # Configuración de la base de datos (ajusta según tu entorno)
 DB_CONFIG = {
     'dbname': 'obras_publicas',
-    'user': 'postgres',
-    'password': 'tu_password',
+    'user': 'obras',
+    'password': 'obras_local',
     'host': 'localhost',
-    'port': '5432'
+    'port': '55432'
 }
 
 # ============================================================
@@ -857,10 +857,12 @@ def main():
     except psycopg2.Error as e:
         print(f"\n❌ Error de base de datos: {e}")
         print("\n💡 Solución: Verifica la configuración en DB_CONFIG")
+        sys.exit(1)
     except Exception as e:
         print(f"\n❌ Error inesperado: {e}")
         import traceback
         traceback.print_exc()
+        sys.exit(1)
 
 
 if __name__ == '__main__':

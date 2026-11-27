@@ -135,17 +135,38 @@ Both pages score 100 on accessibility with no failing audit, keep the main threa
 The audit reached 100 by fixing what it reported rather than by restating it: the map's brand link had no accessible name below 720 px, the footer painted the municipality's attribution below 4.5:1, two icon-only buttons in the login modal announced as just "button", and the map markers are `role="button"` divIcons with no text — see [`docs/js/mapa_a11y.js`](docs/js/mapa_a11y.js), which also records why their label is generic.
 
 
-## Running the reference API
+## Running the complete local system
 
-The chapter describes a Flask/PostgreSQL REST API. The published site does not use it — it is static on purpose — but the claim is only checkable if anyone can run it, and an agency that wanted to actually operate the system needs somewhere to start. `docker/` is both:
+The chapter describes a Flask/PostgreSQL REST API. The published site does not use it — it is static on purpose — but the claim is only checkable if anyone can run it, and an agency that wanted to actually operate the system needs somewhere to start. `docker/` is both. On Windows, install and start Docker Desktop with Linux containers before running:
 
 ```bash
-docker compose -f docker/compose.yml up -d --build     # PostgreSQL + API
+docker compose -f docker/compose.yml up -d --build
 docker compose -f docker/compose.yml --profile tools run --rm seed
+```
+
+Open **http://localhost:8085** to use the local interface. It sends API requests through the local web server to Flask; the API is also available at **http://localhost:5000**, PostgreSQL at **localhost:55432**, and pgAdmin 4 at **http://localhost:5050**.
+
+Sign into pgAdmin with `admin@obraspublicas.com` / `admin_local`, then register a server with these connection settings:
+
+| Setting | Value |
+|---|---|
+| Host name/address | `db` |
+| Port | `5432` |
+| Maintenance database | `obras_publicas` |
+| Username | `obras` |
+| Password | `obras_local` |
+
+The hostname `db` is for connections from pgAdmin inside Docker. Tools running directly on Windows should connect to `localhost:55432` instead. These credentials are for local development only. Set `PGADMIN_DEFAULT_EMAIL` and `PGADMIN_DEFAULT_PASSWORD` in your environment before starting Compose to change the pgAdmin login.
+
+Check the API and database connection with:
+
+```bash
 curl http://localhost:5000/api/health
 ```
 
-The schema, the warehouse and its triggers load automatically from `db/` on first start; `seed` creates the four demonstration accounts and the synthetic population. Verified against that container:
+The schema, warehouse and triggers load automatically from `db/` the first time the PostgreSQL volume is created. The `seed` command creates the four demonstration accounts and synthetic application/warehouse data. It is deliberately a separate step because generating that data takes time and is not safe to repeat against an already-populated database. To start over and discard the local database, pgAdmin settings and their data, run `docker compose -f docker/compose.yml down -v` before repeating the commands.
+
+The four demo accounts are listed on the landing page. They are read-only. To stop the system without deleting its database, run `docker compose -f docker/compose.yml down`.
 
 The chapter's end-to-end latencies come from this stack and are reproducible:
 

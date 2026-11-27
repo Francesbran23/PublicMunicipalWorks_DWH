@@ -1,0 +1,11 @@
+FROM nginx:stable-alpine
+
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY index.html main.js /usr/share/nginx/html/
+COPY css/ /usr/share/nginx/html/css/
+COPY js/ /usr/share/nginx/html/js/
+COPY director/ /usr/share/nginx/html/director/
+COPY supervisor/ /usr/share/nginx/html/supervisor/
+COPY proyectista/ /usr/share/nginx/html/proyectista/
+COPY secretaria/ /usr/share/nginx/html/secretaria/
+COPY propuestas/ /usr/share/nginx/html/propuestas/
