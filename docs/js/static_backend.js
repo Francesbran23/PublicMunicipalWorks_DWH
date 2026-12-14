@@ -202,6 +202,28 @@
           ],
         },
       ],
+      observaciones: [
+        {
+          id: "OBS-0001",
+          obraId: "OBR-001",
+          obraNombre: "Pavimentación de la calle Morelos, primera etapa",
+          obraIdMostrar: "OBR-001",
+          categoria: "Accesibilidad",
+          comentario: "Solicito señalización temporal durante los cierres parciales de la calle.",
+          estado: "RECIBIDO",
+          respuesta: "",
+        },
+        {
+          id: "OBS-0002",
+          obraId: "OBR-002",
+          obraNombre: "Rehabilitación de la red de agua potable, San Francisco Oxtotilpan",
+          obraIdMostrar: "OBR-002",
+          categoria: "Servicio",
+          comentario: "El suministro se ha interrumpido fuera del horario informado.",
+          estado: "EN_REVISION",
+          respuesta: "",
+        },
+      ],
       concursos: [
         { id: "CNC-0001", obraId: "OBR-001", obraNombre: "Pavimentación de la calle Morelos, primera etapa", constructora: "Constructora Nevado de Toluca S.A. de C.V.", razones: "Propuesta económica más baja y experiencia acreditada en pavimentación con concreto hidráulico.", aprobado: true },
         { id: "CNC-0002", obraId: "OBR-001", obraNombre: "Pavimentación de la calle Morelos, primera etapa", constructora: "Ingeniería Civil Tequesquipan S.C.", razones: "Propuesta técnica solvente, pero el plazo de ejecución excede el programa autorizado.", aprobado: false },
@@ -217,7 +239,7 @@
         { id: 1, username: "ciudadano_demo", nombre: "Ciudadanía", apellidos: "de Demostración", nombre_completo: "Ciudadanía de Demostración", comunidad: "Cabecera Municipal", curp: "DEMO900101HMCXXX01", creditos_totales: 3, creditos_usados: 0 },
       ],
       votos: [],
-      counters: { constructora: 3, region: 5, obra: 6, informe: 9, permiso: 3, acta: 1, concurso: 2, personal: 6, propuesta: 5, poblador: 1, imagen: 0 },
+      counters: { constructora: 3, region: 5, obra: 6, informe: 9, permiso: 3, acta: 1, concurso: 2, personal: 6, propuesta: 5, poblador: 1, imagen: 0, observacion: 2 },
     };
   }
 
@@ -633,6 +655,159 @@
     if (!obra) throw fail("La obra no existe.", 404);
     db.presupuestos[obra.id] = body.categories || emptyBudget();
     return { obraId: obra.id };
+  });
+
+  // -- Panel público de seguimiento -------------------------------------------
+  function latestReport(db, obraId) {
+    return db.informes
+      .filter((item) => item.obraId === obraId)
+      .sort((a, b) => `${a.anio}-${a.mes}`.localeCompare(`${b.anio}-${b.mes}`))
+      .at(-1) || null;
+  }
+
+  route("GET", /^\/api\/public\/regiones$/, (db) => db.regiones);
+
+  route("GET", /^\/api\/public\/resumen$/, (db) => {
+    const totalAssigned = db.obras.reduce((sum, obra) => sum + Number(obra.presupuesto || 0), 0);
+    let physical = 0;
+    let financial = 0;
+    let exercised = 0;
+    db.obras.forEach((obra) => {
+      const report = latestReport(db, obra.id);
+      physical += Number(report?.avanceFisico || 0);
+      financial += Number(report?.avanceFinanciero || 0);
+      exercised += Number(obra.presupuesto || 0) * Number(report?.avanceFinanciero || 0) / 100;
+    });
+    const count = db.obras.length || 1;
+    const budgetByRegion = db.regiones.map((region) => ({
+      comunidad: region.comunidad,
+      total: db.obras
+        .filter((obra) => obra.regionId === region.id)
+        .reduce((sum, obra) => sum + Number(obra.presupuesto || 0), 0),
+    })).filter((row) => row.total > 0);
+    return {
+      obrasActivas: db.obras.filter((obra) => obra.status === "activa").length,
+      obrasCompletadas: db.obras.filter((obra) => Number(latestReport(db, obra.id)?.avanceFisico || 0) >= 100).length,
+      obrasRetrasadas: db.obras.filter((obra) => {
+        const report = latestReport(db, obra.id);
+        return Date.parse(obra.fechaFin) < Date.now() && Number(report?.avanceFisico || 0) < 100;
+      }).length,
+      avancePromedio: Math.round(physical / count),
+      avanceFinancieroPromedio: Math.round(financial / count),
+      presupuestoAsignado: totalAssigned,
+      montoEjercido: Math.round(exercised),
+      saldoPendiente: Math.round(totalAssigned - exercised),
+      presupuestoPorRegion: budgetByRegion,
+    };
+  });
+
+  route("GET", /^\/api\/public\/obras$/, (db, _p, _b, query) => {
+    let items = db.obras.slice();
+    const q = (query.get("q") || "").toLowerCase().trim();
+    if (q) items = items.filter((obra) =>
+      [obra.nombre, obra.expediente, obra.regionComunidad, obra.regionBarrio]
+        .some((value) => String(value || "").toLowerCase().includes(q))
+    );
+    const region = query.get("region");
+    if (region) items = items.filter((obra) => obra.regionId === region);
+    const status = query.get("estado");
+    if (status) {
+      items = items.filter((obra) => {
+        const report = latestReport(db, obra.id);
+        const physical = Number(report?.avanceFisico || 0);
+        if (status === "completada") return physical >= 100;
+        if (status === "retrasada") return Date.parse(obra.fechaFin) < Date.now() && physical < 100;
+        if (status === "en_progreso") return physical < 100;
+        return true;
+      });
+    }
+    const stage = query.get("etapa");
+    if (stage) items = items.filter((obra) => String(obra.etapa) === stage);
+    const source = (query.get("fuente") || "").toLowerCase();
+    if (source) items = items.filter((obra) =>
+      obra.fuentes.some((fuenteId) => {
+        const fuente = db.fuentes.find((item) => item.id === fuenteId);
+        return `${fuente?.nivel || ""} ${fuente?.programa || ""}`.toLowerCase().includes(source);
+      })
+    );
+    return items.map((obra) => {
+      const report = latestReport(db, obra.id);
+      const supervisor = db.personal.find((person) => person.id === obra.supervisorId);
+      return {
+        id: obra.id,
+        nombre: obra.nombre,
+        regionComunidad: obra.regionComunidad,
+        regionBarrio: obra.regionBarrio,
+        etapa: obra.etapa,
+        status: obra.status,
+        avanceFisico: Number(report?.avanceFisico || 0),
+        avanceFinanciero: Number(report?.avanceFinanciero || 0),
+        presupuestoTotal: Number(obra.presupuesto || 0),
+        supervisorNombre: supervisor ? `${supervisor.nombre} ${supervisor.apellidoPaterno}` : "",
+      };
+    });
+  });
+
+  route("GET", /^\/api\/analitica\/anomalias$/, (db) => {
+    const now = Date.now();
+    const rows = db.obras.map((obra) => {
+      const report = latestReport(db, obra.id);
+      const physical = Number(report?.avanceFisico || 0);
+      const financial = Number(report?.avanceFinanciero || 0);
+      const daysLate = Math.max(0, Math.round((now - Date.parse(obra.fechaFin)) / 86400000));
+      const c1 = financial - physical > 12;
+      const c2 = daysLate > 120 && physical < 100;
+      const c3 = Math.abs(financial - physical) > 18;
+      return {
+        obra_id: obra.id,
+        nombre_obra: obra.nombre,
+        dias_retraso: daysLate,
+        avance_fisico_acumulado: physical,
+        avance_presup_acumulado: financial,
+        c1_desviacion_costo: c1,
+        c2_retraso: c2,
+        c3_inconsistencia: c3,
+        es_anomalia: c1 || c2 || c3,
+      };
+    });
+    return rows;
+  });
+
+  route("GET", /^\/api\/analitica\/([^/]+)\/export\.csv$/, (db, params) => {
+    const key = decodeURIComponent(params[1]);
+    if (key === "presupuesto") {
+      return {
+        filename: "presupuesto.csv",
+        rows: db.obras.map((obra) => [obra.expediente, obra.nombre, obra.regionComunidad, obra.presupuesto]),
+      };
+    }
+    if (key === "obras-retraso") {
+      return {
+        filename: "obras-retraso.csv",
+        rows: db.obras.map((obra) => {
+          const report = latestReport(db, obra.id);
+          return [obra.id, obra.nombre, report?.avanceFisico || 0, obra.fechaFin];
+        }),
+      };
+    }
+    return {
+      filename: "anomalias.csv",
+      rows: db.obras.map((obra) => {
+        const report = latestReport(db, obra.id);
+        return [obra.id, obra.nombre, report?.avanceFisico || 0, report?.avanceFinanciero || 0];
+      }),
+    };
+  });
+
+  route("GET", /^\/api\/observaciones$/, (db) => db.observaciones || []);
+
+  route("PATCH", /^\/api\/observaciones\/([^/]+)\/seguimiento$/, (db, params, body) => {
+    const id = decodeURIComponent(params[1]);
+    const item = (db.observaciones || []).find((row) => row.id === id);
+    if (!item) throw fail("La observación no existe.", 404);
+    item.estado = body.estado || item.estado;
+    item.respuesta = body.respuesta || "";
+    return item;
   });
 
   // -- Secretaría: permisos, actas, concursos ---------------------------------
