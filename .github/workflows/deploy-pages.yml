@@ -2,7 +2,7 @@ name: Publish static demonstration
 
 on:
   push:
-    branches: [main]
+    branches: [main, TestDefinitivo]
     paths:
       - 'docs/**'
       - '.github/workflows/deploy-pages.yml'
