@@ -11,7 +11,7 @@ def create_app() -> Flask:
 
     app = Flask(__name__)
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret-key")
-    CORS(app, resources={r"/*": {"origins": "*", "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"], "allow_headers": "*"}})
+    CORS(app, resources={r"/*": {"origins": "*", "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], "allow_headers": "*"}})
 
     init_db(app)
 
@@ -27,6 +27,7 @@ def create_app() -> Flask:
     from routes.propuestas  import propuestas_bp
     from routes.imagenes    import imagenes_bp
     from routes.analitica   import analitica_bp
+    from routes.observaciones import observaciones_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(director_bp)
@@ -37,6 +38,7 @@ def create_app() -> Flask:
     app.register_blueprint(propuestas_bp)
     app.register_blueprint(imagenes_bp)
     app.register_blueprint(analitica_bp)
+    app.register_blueprint(observaciones_bp)
 
 
     @app.route("/api/health")

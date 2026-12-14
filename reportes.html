@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es" data-pagina="reportes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de seguimiento — Obras Públicas</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/reportes.css">
+  <script src="js/theme.js"></script>
+</head>
+<body class="reportes-page">
+  <header class="reportes-header">
+    <a class="reportes-brand" href="index.html">Obras Públicas · Temascaltepec</a>
+    <nav aria-label="Navegación">
+      <a href="index.html">Inicio</a>
+      <button id="print-report" type="button">Imprimir / Guardar PDF</button>
+    </nav>
+  </header>
+
+  <main class="reportes-main">
+    <section class="reportes-intro">
+      <p class="reportes-kicker">Panel analítico</p>
+      <h1>Seguimiento de obras públicas</h1>
+      <p>Indicadores financieros y físicos, alertas detectadas y filtros de consulta.</p>
+    </section>
+
+    <p id="report-message" class="report-message" role="status" aria-live="polite"></p>
+
+    <section aria-labelledby="kpi-title">
+      <h2 id="kpi-title">Resumen de avance</h2>
+      <div id="kpi-grid" class="kpi-grid" aria-live="polite"></div>
+    </section>
+
+    <section aria-labelledby="region-title">
+      <h2 id="region-title">Presupuesto por región</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Comunidad</th><th>Presupuesto asignado</th></tr></thead>
+          <tbody id="region-budget"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="filter-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="filter-title">Buscar y filtrar obras</h2>
+          <p>Los filtros también permiten consultar resultados por periodo, etapa y financiamiento.</p>
+        </div>
+        <div class="download-actions" aria-label="Descargas de reportes">
+          <button type="button" data-export="presupuesto">Presupuesto CSV</button>
+          <button type="button" data-export="obras-retraso">Retrasos CSV</button>
+          <button type="button" data-export="anomalias">Anomalías CSV</button>
+        </div>
+      </div>
+      <form id="work-filters" class="filter-grid">
+        <label>Texto
+          <input name="q" type="search" placeholder="Obra, expediente o comunidad">
+        </label>
+        <label>Comunidad
+          <select name="region" id="region-filter"><option value="">Todas</option></select>
+        </label>
+        <label>Estado
+          <select name="estado">
+            <option value="">Todos</option>
+            <option value="en_progreso">En progreso</option>
+            <option value="retrasada">Retrasada</option>
+            <option value="completada">Completada</option>
+          </select>
+        </label>
+        <label>Etapa
+          <select name="etapa" id="stage-filter"><option value="">Todas</option></select>
+        </label>
+        <label>Fuente / programa
+          <input name="fuente" type="search" placeholder="p. ej. FISM">
+        </label>
+        <label>Desde
+          <input name="desde" type="date">
+        </label>
+        <label>Hasta
+          <input name="hasta" type="date">
+        </label>
+        <div class="filter-buttons">
+          <button type="submit">Aplicar filtros</button>
+          <button type="reset" class="button-secondary">Limpiar</button>
+        </div>
+      </form>
+      <p id="work-count" class="table-caption"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Obra</th><th>Comunidad</th><th>Etapa</th><th>Estado</th>
+              <th>Avance físico</th><th>Avance financiero</th><th>Presupuesto</th>
+              <th>Supervisor</th></tr>
+          </thead>
+          <tbody id="work-results"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="alerts-title">
+      <h2 id="alerts-title">Alertas de retraso y desviación detectadas</h2>
+      <p>Estas reglas muestran hallazgos del almacén; no envían notificaciones externas.</p>
+      <div id="alerts-list" class="alerts-list"></div>
+    </section>
+
+    <section id="staff-feedback" aria-labelledby="feedback-title" hidden>
+      <h2 id="feedback-title">Seguimiento de observaciones ciudadanas</h2>
+      <p>Acceso para personal autorizado que ya inició sesión en este navegador.</p>
+      <div id="feedback-list" class="feedback-list"></div>
+    </section>
+  </main>
+  <script src="js/reportes.js"></script>
+</body>
+</html>

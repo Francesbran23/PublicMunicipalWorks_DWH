@@ -86,6 +86,44 @@
     </div>
   </section>
 
+  <section class="pp-section" aria-labelledby="pp-observaciones-title">
+    <div class="pp-section-head">
+      <h3 id="pp-observaciones-title" class="pp-section-title">
+        <span>🤝</span> Opinión y seguimiento de obras
+      </h3>
+    </div>
+    <p class="pp-helper" id="pp-observaciones-login">
+      Inicia sesión como poblador para enviar una observación y consultar su seguimiento.
+    </p>
+    <form class="pp-form" id="pp-form-observacion" hidden>
+      <label class="pp-field">
+        <span>Obra relacionada</span>
+        <select name="obraId" id="pp-observacion-obra" required>
+          <option value="">Cargando obras…</option>
+        </select>
+      </label>
+      <label class="pp-field">
+        <span>Tipo de observación</span>
+        <select name="categoria" required>
+          <option value="COMENTARIO">Comentario</option>
+          <option value="RETRASO">Retraso</option>
+          <option value="CALIDAD">Calidad</option>
+          <option value="SEGURIDAD">Seguridad</option>
+          <option value="SUGERENCIA">Sugerencia</option>
+          <option value="OTRO">Otro</option>
+        </select>
+      </label>
+      <label class="pp-field">
+        <span>Comentario (5 a 2000 caracteres)</span>
+        <textarea name="comentario" minlength="5" maxlength="2000"
+                  rows="4" required></textarea>
+      </label>
+      <p class="pp-form__error" id="pp-observacion-error" role="alert"></p>
+      <button class="pp-cta" type="submit">Enviar observación</button>
+    </form>
+    <div class="pp-observaciones-list" id="pp-observaciones-list" aria-live="polite"></div>
+  </section>
+
   <!-- ── BOTON FLOTANTE NUEVA PROPUESTA ── -->
   <button class="pp-fab" id="pp-fab-new" type="button" hidden>
     <span aria-hidden="true">➕</span>

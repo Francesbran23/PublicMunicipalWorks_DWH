@@ -197,6 +197,7 @@
     $("pp-logout")?.addEventListener("click", () => {
       clearSession();
       renderSession();
+      loadCitizenFeedback();
       showToast("Sesión cerrada.");
     });
     $("pp-gps-btn")?.addEventListener("click", requestGeolocation);
@@ -221,6 +222,7 @@
     $("pp-form-login")?.addEventListener("submit", handleLogin);
     $("pp-form-register")?.addEventListener("submit", handleRegister);
     $("pp-form-nueva")?.addEventListener("submit", handleNewPropuesta);
+    $("pp-form-observacion")?.addEventListener("submit", handleNewObservacion);
     $("pp-curp-input")?.addEventListener("input", handleCurpInput);
     $("pp-curp-input")?.addEventListener("blur", handleCurpBlur);
     $("pp-detail-vote")?.addEventListener("click", handleDetailVote);
@@ -270,7 +272,69 @@
     await Promise.allSettled([
       fetchAndRenderTrending(),
       fetchAndRenderAll(),
+      loadCitizenFeedback(),
     ]);
+  }
+
+  async function loadCitizenFeedback() {
+    const form = $("pp-form-observacion");
+    const loginHint = $("pp-observaciones-login");
+    const list = $("pp-observaciones-list");
+    if (!form || !list) return;
+
+    form.hidden = !state.user;
+    loginHint.hidden = Boolean(state.user);
+    if (!state.user) {
+      list.replaceChildren();
+      return;
+    }
+
+    try {
+      const select = $("pp-observacion-obra");
+      if (select.options.length <= 1) {
+        const obras = await ppFetch("/api/public/obras");
+        select.innerHTML = '<option value="">Selecciona una obra</option>' +
+          (obras.data || []).map((obra) =>
+            `<option value="${escapeHtml(obra.id)}">${escapeHtml(obra.nombre)} — ${escapeHtml(obra.regionComunidad)}</option>`
+          ).join("");
+      }
+
+      const response = await ppFetch("/api/observaciones/mis");
+      const observaciones = response.data || [];
+      list.innerHTML = observaciones.length
+        ? observaciones.map((item) => `
+          <article class="pp-card pp-feedback-item">
+            <span class="pp-card__region">${escapeHtml(item.estado)} · ${escapeHtml(item.categoria)}</span>
+            <h4 class="pp-card__title">${escapeHtml(item.obraNombre || item.obraId || "Obra")}</h4>
+            <p class="pp-card__desc">${escapeHtml(item.comentario)}</p>
+            ${item.respuesta ? `<p class="pp-feedback-answer"><strong>Respuesta municipal:</strong> ${escapeHtml(item.respuesta)}</p>` : ""}
+            <small>${escapeHtml(item.creadoEn || "")}</small>
+          </article>`).join("")
+        : '<p class="pp-helper">Aún no has enviado observaciones.</p>';
+    } catch (err) {
+      list.textContent = err.message || "No fue posible cargar el seguimiento ciudadano.";
+    }
+  }
+
+  async function handleNewObservacion(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const error = $("pp-observacion-error");
+    error.textContent = "";
+    const body = {
+      obraId: form.obraId.value,
+      categoria: form.categoria.value,
+      comentario: form.comentario.value.trim(),
+    };
+
+    try {
+      await ppFetch("/api/observaciones", { method: "POST", body });
+      form.reset();
+      showToast("Tu observación quedó registrada para seguimiento.", "success");
+      await loadCitizenFeedback();
+    } catch (err) {
+      error.textContent = err.message || "No fue posible registrar la observación.";
+    }
   }
 
   // ── TRENDING ─────────────────────────────────────────────────

@@ -11,7 +11,10 @@ from sqlalchemy.orm import joinedload
 from datetime import datetime, date
 from app.database import db
 from app.helpers import ok, db_error_response
-from app.models import Obra, Region, Constructora, PresupuestoObra, Informe, Supervisor, Personal
+from app.models import (
+    Obra, Region, Constructora, PresupuestoObra, Informe, Supervisor, Personal,
+    Financia, FuentePresupuestaria, Costo,
+)
 
 public_bp = Blueprint("public", __name__)
 
@@ -151,6 +154,15 @@ def get_public_obras():
             for pid, total in db.session.query(
                 PresupuestoObra.id_obra, PresupuestoObra.presupuesto_total).all()
         }
+        fuentes_por_obra = {}
+        for id_obra, programa in (
+            db.session.query(Financia.id_obra, FuentePresupuestaria.programa)
+            .join(FuentePresupuestaria, Financia.id_fuente == FuentePresupuestaria.id_fuente)
+            .all()
+        ):
+            fuentes_por_obra.setdefault((id_obra or "").strip(), []).append(
+                (programa or "").strip()
+            )
         result = []
 
         for obra in obras:
@@ -177,6 +189,8 @@ def get_public_obras():
                 "avanceFisico": informe_data["avance_fisico"],
                 "avanceFinanciero": informe_data["avance_financiero"],
                 "presupuestoTotal": presupuesto_total,
+                "etapa": obra.etapa,
+                "fuentesFinanciamiento": fuentes_por_obra.get(clave, []),
                 "regionId": (obra.id_region or "").strip(),
                 "regionComunidad": (obra.region.comunidad or "").strip() if obra.region else "",
                 "regionBarrio": (obra.region.barrio or "").strip() if obra.region else "",
@@ -186,6 +200,55 @@ def get_public_obras():
                 "totalInformes": informe_data["total_informes"],
                 "ultimoInformeFecha": informe_data["ultimo_informe_fecha"],
             })
+
+        region = request.args.get("region", "").strip().casefold()
+        texto = request.args.get("q", "").strip().casefold()
+        estado = request.args.get("estado", "").strip().casefold()
+        fuente = request.args.get("fuente", "").strip().casefold()
+        etapa = request.args.get("etapa", "").strip()
+        desde = request.args.get("desde", "").strip()
+        hasta = request.args.get("hasta", "").strip()
+
+        if estado and estado not in {"completada", "en_progreso", "retrasada"}:
+            return _add_cors_headers((jsonify({
+                "success": False,
+                "message": "El filtro estado debe ser completada, en_progreso o retrasada.",
+            }), 400))
+        try:
+            etapa_num = int(etapa) if etapa else None
+            fecha_desde = date.fromisoformat(desde) if desde else None
+            fecha_hasta = date.fromisoformat(hasta) if hasta else None
+        except ValueError:
+            return _add_cors_headers((jsonify({
+                "success": False,
+                "message": "Los filtros etapa, desde y hasta deben tener valores válidos.",
+            }), 400))
+        if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
+            return _add_cors_headers((jsonify({
+                "success": False,
+                "message": "El filtro desde no puede ser posterior a hasta.",
+            }), 400))
+
+        if region or texto or estado or fuente or etapa_num is not None or fecha_desde or fecha_hasta:
+            def coincide(obra):
+                fecha_inicio = date.fromisoformat(obra["fechaInicio"]) if obra["fechaInicio"] else None
+                fecha_fin = date.fromisoformat(obra["fechaFin"]) if obra["fechaFin"] else None
+                contenido = " ".join((
+                    obra["id"], obra["expediente"], obra["nombre"],
+                    obra["descripcion"], obra["regionComunidad"], obra["regionBarrio"],
+                )).casefold()
+                return (
+                    (not region or region in obra["regionId"].casefold()
+                     or region in obra["regionComunidad"].casefold())
+                    and (not texto or texto in contenido)
+                    and (not estado or estado == obra["status"].casefold())
+                    and (not fuente or any(fuente in f.casefold()
+                                           for f in obra["fuentesFinanciamiento"]))
+                    and (etapa_num is None or obra["etapa"] == etapa_num)
+                    and (fecha_desde is None or (fecha_fin and fecha_fin >= fecha_desde))
+                    and (fecha_hasta is None or (fecha_inicio and fecha_inicio <= fecha_hasta))
+                )
+            result = [obra for obra in result if coincide(obra)]
 
         return _add_cors_headers(ok(result))
     except Exception as exc:
@@ -234,6 +297,7 @@ def get_public_resumen():
         const_counts = {}
         total_budget = 0
         total_avance = 0
+        total_avance_financiero = 0
         total_duracion = 0
         communities = set()
 
@@ -257,6 +321,7 @@ def get_public_resumen():
             status_counts[status] = status_counts.get(status, 0) + 1
             total_budget += presupuesto_total
             total_avance += informe_data["avance_fisico"]
+            total_avance_financiero += informe_data["avance_financiero"]
 
             if comunidad:
                 region_id = (obra.id_region or comunidad).strip()
@@ -284,12 +349,22 @@ def get_public_resumen():
             reverse=True,
         )[:8]
 
+        monto_ejercido = float(
+            db.session.query(func.coalesce(func.sum(Costo.costo), 0)).scalar() or 0
+        )
+
         result = {
             "obrasActivas": len(obras),
             "obrasCompletadas": status_counts["completada"],
             "obrasRetrasadas": status_counts["retrasada"],
             "inversionTotal": total_budget,
             "avancePromedio": round(total_avance / len(obras)) if obras else 0,
+            "avanceFinancieroPromedio": round(
+                total_avance_financiero / len(obras)
+            ) if obras else 0,
+            "presupuestoAsignado": total_budget,
+            "montoEjercido": monto_ejercido,
+            "saldoPendiente": total_budget - monto_ejercido,
             "comunidadesImpactadas": len(communities),
             "presupuestoPorRegion": list(region_budget_map.values()),
             "obrasPorStatus": [

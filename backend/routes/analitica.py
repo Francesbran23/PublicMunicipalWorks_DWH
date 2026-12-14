@@ -21,7 +21,10 @@ Read-only by construction: only GET is registered, and the handlers issue a
 single SELECT against a view. There is no path here that writes.
 """
 
-from flask import Blueprint, jsonify, request
+import csv
+import io
+
+from flask import Blueprint, jsonify, make_response, request
 from sqlalchemy import text
 
 from app.database import db
@@ -87,6 +90,60 @@ def consultar_vista(clave):
             "data": filas,
         })
     except Exception as exc:  # noqa: BLE001 — se devuelve el motivo al cliente
+        return jsonify({
+            "success": False,
+            "vista": f"warehouse.{vista}",
+            "message": str(exc),
+        }), 500
+
+
+@analitica_bp.route("/api/analitica/<clave>/export.csv", methods=["GET"])
+def exportar_vista_csv(clave):
+    """Descarga una vista analítica en CSV compatible con Excel."""
+    if clave not in VISTAS:
+        return jsonify({
+            "success": False,
+            "message": f"unknown view '{clave}'",
+            "disponibles": sorted(VISTAS),
+        }), 404
+
+    try:
+        limite = min(max(int(request.args.get("limite", LIMITE_MAXIMO)), 1), LIMITE_MAXIMO)
+    except ValueError:
+        return jsonify({
+            "success": False,
+            "message": "El límite debe ser un número entero.",
+        }), 400
+
+    vista, _ = VISTAS[clave]
+    try:
+        resultado = db.session.execute(
+            text(f"SELECT * FROM warehouse.{vista} LIMIT :limite"),
+            {"limite": limite},
+        )
+        columnas = list(resultado.keys())
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(buffer)
+        writer.writerow(columnas)
+
+        for fila in resultado:
+            valores = []
+            for valor in fila:
+                if isinstance(valor, str) and valor.startswith(
+                    ("=", "+", "-", "@", "\t", "\r")
+                ):
+                    valor = "'" + valor
+                valores.append("" if valor is None else valor)
+            writer.writerow(valores)
+
+        respuesta = make_response("\ufeff" + buffer.getvalue())
+        respuesta.headers["Content-Type"] = "text/csv; charset=utf-8"
+        respuesta.headers["Content-Disposition"] = (
+            f'attachment; filename="{clave}.csv"'
+        )
+        respuesta.headers["X-Content-Type-Options"] = "nosniff"
+        return respuesta
+    except Exception as exc:
         return jsonify({
             "success": False,
             "vista": f"warehouse.{vista}",

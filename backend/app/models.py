@@ -358,6 +358,45 @@ class VotoPropuesta(db.Model):
                               server_default=db.func.now())
 
 
+class ObservacionObra(db.Model):
+    """Comentario ciudadano vinculado a una obra, con seguimiento municipal."""
+    __tablename__ = 'observaciones_obra'
+    __table_args__ = {'schema': 'public'}
+
+    id_observacion = db.Column('id_observacion', db.Integer, primary_key=True)
+    id_obra = db.Column('id_obra', db.String(20),
+                        db.ForeignKey('public.obra.id_obra', ondelete='SET NULL'))
+    poblador_id = db.Column('poblador_id', db.Integer,
+                            db.ForeignKey('public.pobladores.id', ondelete='SET NULL'))
+    categoria = db.Column('categoria', db.String(30), nullable=False)
+    comentario = db.Column('comentario', db.Text, nullable=False)
+    estado = db.Column('estado', db.String(20), nullable=False, default='RECIBIDO')
+    respuesta = db.Column('respuesta', db.Text)
+    respuesta_por = db.Column('respuesta_por', db.String(100))
+    creado_en = db.Column('creado_en', db.DateTime(timezone=True),
+                          server_default=db.func.now(), nullable=False)
+    actualizado_en = db.Column('actualizado_en', db.DateTime(timezone=True),
+                               server_default=db.func.now(), nullable=False)
+
+    obra = db.relationship('Obra', lazy='joined')
+
+    def to_dict(self):
+        return {
+            "id": self.id_observacion,
+            "obraId": self.id_obra,
+            "obraNombre": self.obra.nombre_obra if self.obra else None,
+            "categoria": self.categoria,
+            "comentario": self.comentario,
+            "estado": self.estado,
+            "respuesta": self.respuesta,
+            "respuestaPor": self.respuesta_por,
+            "creadoEn": self.creado_en.isoformat() if self.creado_en else None,
+            "actualizadoEn": (
+                self.actualizado_en.isoformat() if self.actualizado_en else None
+            ),
+        }
+
+
 # ════════════════════════════════════════════════════════════════
 #  IMAGENES DE INFORME (Cloudflare R2)
 # ════════════════════════════════════════════════════════════════

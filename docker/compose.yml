@@ -33,6 +33,7 @@ services:
       - ../db/DDLBASEObPub.sql:/docker-entrypoint-initdb.d/01_operacional.sql:ro
       - ../db/arquitectura/ESQUEMA DEL DATA WAREHOUSE.sql:/docker-entrypoint-initdb.d/02_warehouse.sql:ro
       - ../db/arquitectura/FUNCIONES Y TRIGGERS.sql:/docker-entrypoint-initdb.d/03_triggers.sql:ro
+      - ../db/migrations/20261213_observaciones_obra.sql:/docker-entrypoint-initdb.d/04_observaciones_obra.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U obras -d obras_publicas"]
       interval: 5s
