@@ -1,4 +1,4 @@
-# Mejoras de Taylin
+# Mejoras de Taylin Jimenez
 
 ## Resumen ejecutivo
 
